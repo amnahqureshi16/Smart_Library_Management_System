@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin — Smart Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-icon"><i data-lucide="library" style="width:20px;height:20px"></i></div>
+      <div class="sidebar-brand-text">
+        <h3>Smart Library</h3>
+        <p>Admin Panel</p>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i>Overview</div>
+      <div class="nav-item" data-page="books"><i data-lucide="book-open"></i>Book Management</div>
+      <div class="nav-item" data-page="issues"><i data-lucide="repeat"></i>Issue &amp; Return</div>
+      <div class="nav-item" data-page="students"><i data-lucide="users"></i>Students</div>
+      <div class="nav-item" data-page="reports"><i data-lucide="bar-chart-3"></i>Reports</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="logout()"><i data-lucide="log-out"></i>Logout</div>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop"></div>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button class="menu-toggle"><i data-lucide="menu"></i></button>
+        <h2 id="page-title">Dashboard Overview</h2>
+      </div>
+      <div class="topbar-user">
+        <div class="user-info">
+          <div class="name">Administrator</div>
+          <div class="role">Admin</div>
+        </div>
+        <div class="avatar">A</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ---------- OVERVIEW ---------- -->
+      <section id="page-overview" class="page active">
+        <div class="welcome-hero">
+          <h1>Welcome back, Administrator</h1>
+          <p>Here's a snapshot of your library today.</p>
+        </div>
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card"><div class="stat-head"><div class="stat-icon"><i data-lucide="book-open"></i></div></div><div class="stat-value" id="stat-totalBooks">—</div><div class="stat-label">Total Books</div></div>
+          <div class="stat-card"><div class="stat-head"><div class="stat-icon sage"><i data-lucide="check-circle"></i></div></div><div class="stat-value" id="stat-availableCopies">—</div><div class="stat-label">Available Copies</div></div>
+          <div class="stat-card"><div class="stat-head"><div class="stat-icon warn"><i data-lucide="repeat"></i></div></div><div class="stat-value" id="stat-issuedCopies">—</div><div class="stat-label">Issued Copies</div></div>
+          <div class="stat-card"><div class="stat-head"><div class="stat-icon danger"><i data-lucide="clock"></i></div></div><div class="stat-value" id="stat-overdueTx">—</div><div class="stat-label">Overdue</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recent Activity</h3>
+            <span class="badge badge-muted" id="recent-count">0 records</span>
+          </div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>Student</th><th>Book ID</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
+              <tbody id="recent-tbody"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- BOOKS ---------- -->
+      <section id="page-books" class="page">
+        <div class="toolbar">
+          <div class="search-bar">
+            <i data-lucide="search" style="width:18px;height:18px"></i>
+            <input id="book-search" placeholder="Search by title, author or category…" />
+          </div>
+          <button class="btn btn-primary" id="btn-add-book"><i data-lucide="plus" style="width:16px;height:16px"></i>Add Book</button>
+        </div>
+        <div class="panel">
+          <div class="panel-body table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Title</th><th>Author</th><th>Category</th>
+                  <th>Total</th><th>Available</th><th>Status</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="books-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- ISSUE & RETURN ---------- -->
+      <section id="page-issues" class="page">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Issue a Book</h3>
+          </div>
+          <div class="panel-body">
+            <form id="issue-form" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end">
+              <div class="field" style="margin:0"><label>Student ID</label><input type="number" id="issue-sid" required min="1" /></div>
+              <div class="field" style="margin:0"><label>Student Name</label><input type="text" id="issue-sname" required /></div>
+              <div class="field" style="margin:0"><label>Book ID</label><input type="number" id="issue-bid" required min="1" /></div>
+              <button class="btn btn-sage" type="submit"><i data-lucide="check" style="width:16px;height:16px"></i>Issue</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Return a Book</h3>
+          </div>
+          <div class="panel-body">
+            <form id="return-form" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end">
+              <div class="field" style="margin:0"><label>Student ID</label><input type="number" id="return-sid" required min="1" /></div>
+              <div class="field" style="margin:0"><label>Book ID</label><input type="number" id="return-bid" required min="1" /></div>
+              <button class="btn btn-primary" type="submit"><i data-lucide="undo-2" style="width:16px;height:16px"></i>Process Return</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><h3>Active Loans</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>Student</th><th>Book</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
+              <tbody id="active-loans-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- STUDENTS ---------- -->
+      <section id="page-students" class="page">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Registered Students</h3>
+            <div class="search-bar" style="max-width:280px">
+              <i data-lucide="search" style="width:16px;height:16px"></i>
+              <input id="student-search" placeholder="Search students…" />
+            </div>
+          </div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Name</th><th>Active Loans</th><th>Total Borrows</th><th>Action</th></tr></thead>
+              <tbody id="students-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- REPORTS ---------- -->
+      <section id="page-reports" class="page">
+        <div class="panel">
+          <div class="panel-header"><h3>Low Stock Alert</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Title</th><th>Available</th><th>Alert</th></tr></thead>
+              <tbody id="lowstock-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>Most Borrowed Books</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Title</th><th>Author</th><th>Times Borrowed</th></tr></thead>
+              <tbody id="mostborrowed-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>Pending Reservations</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Student</th><th>Student ID</th><th>Book ID</th></tr></thead>
+              <tbody id="reservations-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- Generic Modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Title</h3>
+      <button class="modal-close" onclick="closeModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/common.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

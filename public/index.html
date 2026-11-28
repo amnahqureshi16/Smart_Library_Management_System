@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Library — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-brand-icon">
+          <i data-lucide="library" style="width:24px;height:24px"></i>
+        </div>
+      </div>
+      <h1 class="login-title">Smart Library</h1>
+      <p class="login-subtitle">Premium Library Management System</p>
+
+      <div class="tab-switch">
+        <button id="tab-student" class="active">Student</button>
+        <button id="tab-admin">Admin</button>
+      </div>
+
+      <!-- Student form -->
+      <form id="student-form">
+        <div class="field">
+          <label for="student-id">Student ID</label>
+          <input id="student-id" type="number" placeholder="e.g. 2024001" required min="1" />
+        </div>
+        <div class="field">
+          <label for="student-name">Full Name</label>
+          <input id="student-name" type="text" placeholder="Your full name" required maxlength="60" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">
+          Sign in as Student
+        </button>
+      </form>
+
+      <!-- Admin form -->
+      <form id="admin-form" style="display:none">
+        <div class="field">
+          <label for="admin-pass">Admin Password</label>
+          <input id="admin-pass" type="password" placeholder="Enter password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">
+          Sign in as Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script>
+    lucide.createIcons();
+
+    const tabs = {
+      student: document.getElementById('tab-student'),
+      admin: document.getElementById('tab-admin')
+    };
+    const forms = {
+      student: document.getElementById('student-form'),
+      admin: document.getElementById('admin-form')
+    };
+
+    function switchTab(which) {
+      Object.keys(tabs).forEach(k => tabs[k].classList.toggle('active', k === which));
+      Object.keys(forms).forEach(k => forms[k].style.display = k === which ? 'block' : 'none');
+      forms[which].classList.remove('form-swap');
+      void forms[which].offsetWidth; // restart the animation
+      forms[which].classList.add('form-swap');
+    }
+    tabs.student.onclick = () => switchTab('student');
+    tabs.admin.onclick = () => switchTab('admin');
+
+    function toast(msg, type = 'success') {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast ' + type;
+      const icons = { success: 'check-circle', error: 'alert-circle', warn: 'alert-triangle' };
+      el.innerHTML = `<i data-lucide="${icons[type]||'info'}" style="width:18px;height:18px"></i><span>${msg}</span>`;
+      c.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    forms.student.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const studentID = parseInt(document.getElementById('student-id').value);
+      const name = document.getElementById('student-name').value.trim();
+      try {
+        const r = await fetch('/api/login/student', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentID, name })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        location.href = '/student.html';
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    forms.admin.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = document.getElementById('admin-pass').value;
+      try {
+        const r = await fetch('/api/login/admin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        location.href = '/admin.html';
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    // Auto-redirect if already logged in
+    fetch('/api/me').then(r => r.json()).then(d => {
+      if (d.role === 'admin') location.href = '/admin.html';
+      else if (d.role === 'student') location.href = '/student.html';
+    });
+  </script>
+</body>
+</html>

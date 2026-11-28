@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Student — Smart Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-icon"><i data-lucide="library" style="width:20px;height:20px"></i></div>
+      <div class="sidebar-brand-text">
+        <h3>Smart Library</h3>
+        <p>Student Portal</p>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-item active" data-page="browse"><i data-lucide="compass"></i>Browse Books</div>
+      <div class="nav-item" data-page="mybooks"><i data-lucide="book-marked"></i>My Books</div>
+      <div class="nav-item" data-page="history"><i data-lucide="history"></i>Borrowing History</div>
+      <div class="nav-item" data-page="profile"><i data-lucide="user"></i>My Profile</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="logout()"><i data-lucide="log-out"></i>Logout</div>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button class="menu-toggle"><i data-lucide="menu"></i></button>
+        <h2 id="page-title">Browse Library</h2>
+      </div>
+      <div class="topbar-user">
+        <div class="user-info">
+          <div class="name" id="user-name">Student</div>
+          <div class="role">Student</div>
+        </div>
+        <div class="avatar" id="user-avatar">S</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ---------- BROWSE ---------- -->
+      <section id="page-browse" class="page active">
+        <div class="welcome-hero">
+          <h1 id="welcome-msg">Welcome!</h1>
+          <p>Discover new books and manage your loans in one place.</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-bar">
+            <i data-lucide="search" style="width:18px;height:18px"></i>
+            <input id="browse-search" placeholder="Search books by title, author, or category…" />
+          </div>
+          <select id="browse-category"><option value="">All Categories</option></select>
+        </div>
+
+        <div class="books-grid" id="books-grid"></div>
+      </section>
+
+      <!-- ---------- MY BOOKS ---------- -->
+      <section id="page-mybooks" class="page">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Currently Issued</h3>
+            <span class="badge badge-muted" id="active-count">0 books</span>
+          </div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>Book</th><th>Issued</th><th>Due</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="mybooks-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><h3>My Reservations</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>Book ID</th><th>Book Title</th></tr></thead>
+              <tbody id="myresv-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- HISTORY ---------- -->
+      <section id="page-history" class="page">
+        <div class="panel">
+          <div class="panel-header"><h3>Borrowing History</h3></div>
+          <div class="panel-body table-wrap">
+            <table>
+              <thead><tr><th>Book</th><th>Issued</th><th>Due</th><th>Returned</th><th>Status</th></tr></thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- PROFILE ---------- -->
+      <section id="page-profile" class="page">
+        <div class="panel" style="max-width:520px">
+          <div class="panel-header"><h3>Profile</h3></div>
+          <div class="panel-body">
+            <div class="field"><label>Student ID</label><input id="p-id" readonly /></div>
+            <div class="field"><label>Name</label><input id="p-name" readonly /></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">
+              <div class="stat-card"><div class="stat-value" id="p-active">0</div><div class="stat-label">Active Loans</div></div>
+              <div class="stat-card"><div class="stat-value" id="p-total">0</div><div class="stat-label">Total Borrows</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:520px">
+          <div class="panel-header"><h3>Recommendations</h3></div>
+          <div class="panel-body">
+            <div class="field">
+              <label>Favourite Category</label>
+              <input id="rec-category" placeholder="e.g. Fiction, Science…" />
+            </div>
+            <button class="btn btn-sage" onclick="loadRecommendations()">
+              <i data-lucide="sparkles" style="width:16px;height:16px"></i>
+              Get Recommendations
+            </button>
+            <div id="rec-list" style="margin-top:18px"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Title</h3>
+      <button class="modal-close" onclick="closeModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/common.js"></script>
+<script src="/js/student.js"></script>
+</body>
+</html>
