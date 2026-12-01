@@ -3,21 +3,19 @@
 //                              (demo books use IDs 101-140, demo students 2024001+)
 //   npm run seed -- --reset -> wipes ALL books, students, loans and reservations first
 //
+// Works against a local file by default, or Turso when TURSO_DATABASE_URL / TURSO_AUTH_TOKEN are set.
+//
 // The data is internally consistent: availableQuantity and borrowCount are derived
 // from the transactions, nobody holds more than BORROW_LIMIT books, and reserved
 // books are really out of stock.
 
-const { db, BORROW_LIMIT, LOAN_DAYS } = require('./db');
+const db = require('./db');
+const { BORROW_LIMIT, LOAN_DAYS } = db;
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
 const reset = process.argv.includes('--reset');
 
-const alreadySeeded = db.prepare('SELECT COUNT(*) c FROM books WHERE id BETWEEN 101 AND 140').get().c;
-if (alreadySeeded > 0 && !reset) {
-  console.log('Demo data is already loaded. Nothing seeded. Use "npm run seed -- --reset" to wipe everything and reseed.');
-  process.exit(0);
-}
 
 // Small deterministic PRNG so every run produces the same history.
 let seedState = 20241;
@@ -180,36 +178,55 @@ for (const [name, title] of RESERVATIONS) {
 }
 
 // ---------- Write ----------
-db.transaction(() => {
+async function main() {
+  await db.init();
+
+  const alreadySeeded = (await db.get('SELECT COUNT(*) c FROM books WHERE id BETWEEN 101 AND 140')).c;
+  if (alreadySeeded > 0 && !reset) {
+    console.log('Demo data is already loaded. Nothing seeded. Use "npm run seed -- --reset" to wipe everything and reseed.');
+    return;
+  }
+
+  const stmts = [];
   if (reset) {
-    db.exec('DELETE FROM reservations; DELETE FROM transactions; DELETE FROM students; DELETE FROM books;');
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('transactions','reservations');");
+    stmts.push('DELETE FROM reservations', 'DELETE FROM transactions', 'DELETE FROM students', 'DELETE FROM books',
+               "DELETE FROM sqlite_sequence WHERE name IN ('transactions','reservations')");
   }
 
   const borrowCount = {};
   tx.forEach(t => { borrowCount[t.bookID] = (borrowCount[t.bookID] || 0) + 1; });
 
-  const insBook = db.prepare(`INSERT INTO books(id,name,author,category,totalQuantity,availableQuantity,borrowCount)
-                              VALUES (?,?,?,?,?,?,?)`);
   BOOKS.forEach(([name, author, category, qty], i) => {
     const id = 101 + i;
-    insBook.run(id, name, author, category, qty, qty - (activeByBook[id] || 0), borrowCount[id] || 0);
+    stmts.push({
+      sql: `INSERT INTO books(id,name,author,category,totalQuantity,availableQuantity,borrowCount) VALUES (?,?,?,?,?,?,?)`,
+      args: [id, name, author, category, qty, qty - (activeByBook[id] || 0), borrowCount[id] || 0]
+    });
   });
 
   const lastSeen = {};
   tx.forEach(t => { lastSeen[t.studentID] = Math.max(lastSeen[t.studentID] || 0, t.issueDate); });
-  const insStudent = db.prepare('INSERT INTO students(studentID,name,lastLogin) VALUES (?,?,?)');
-  STUDENTS.forEach(([id, name]) => insStudent.run(id, name, lastSeen[id] || NOW - 30 * DAY));
+  STUDENTS.forEach(([id, name]) => stmts.push({
+    sql: 'INSERT INTO students(studentID,name,lastLogin) VALUES (?,?,?)',
+    args: [id, name, lastSeen[id] || NOW - 30 * DAY]
+  }));
 
-  const insTx = db.prepare(`INSERT INTO transactions(studentID,studentName,bookID,issueDate,dueDate,returnDate,returned)
-                            VALUES (?,?,?,?,?,?,?)`);
-  tx.forEach(t => insTx.run(t.studentID, t.studentName, t.bookID, t.issueDate, t.dueDate, t.returnDate, t.returned));
+  tx.forEach(t => stmts.push({
+    sql: `INSERT INTO transactions(studentID,studentName,bookID,issueDate,dueDate,returnDate,returned) VALUES (?,?,?,?,?,?,?)`,
+    args: [t.studentID, t.studentName, t.bookID, t.issueDate, t.dueDate, t.returnDate, t.returned]
+  }));
 
-  const insRes = db.prepare('INSERT INTO reservations(studentID,studentName,bookID) VALUES (?,?,?)');
-  RESERVATIONS.forEach(([name, title]) => insRes.run(sid(name), name, bookId(title)));
-})();
+  RESERVATIONS.forEach(([name, title]) => stmts.push({
+    sql: 'INSERT INTO reservations(studentID,studentName,bookID) VALUES (?,?,?)',
+    args: [sid(name), name, bookId(title)]
+  }));
 
-const overdue = tx.filter(t => !t.returned && t.dueDate < NOW).length;
-console.log(`Seeded ${BOOKS.length} books, ${STUDENTS.length} students, ${tx.length} transactions ` +
-            `(${tx.filter(t => !t.returned).length} active, ${overdue} overdue), ${RESERVATIONS.length} reservations.`);
-console.log('Sign in as a student with e.g. ID 2024001 / "Aisha Khan", or as admin (admin123).');
+  await db.getClient().batch(stmts, 'write'); // all-or-nothing
+
+  const overdue = tx.filter(t => !t.returned && t.dueDate < NOW).length;
+  console.log(`Seeded ${BOOKS.length} books, ${STUDENTS.length} students, ${tx.length} transactions ` +
+              `(${tx.filter(t => !t.returned).length} active, ${overdue} overdue), ${RESERVATIONS.length} reservations.`);
+  console.log('Sign in as a student with e.g. ID 2024001 / "Aisha Khan", or as admin (admin123).');
+}
+
+main().catch(err => { console.error('Seeding failed:', err.message); process.exit(1); });
