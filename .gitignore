@@ -7,3 +7,6 @@ server.log
 # Local Netlify folder
 .netlify
 .vercel
+
+.vercel
+.env*

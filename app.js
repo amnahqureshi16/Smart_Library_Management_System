@@ -54,19 +54,32 @@ app.post('/api/login/admin', (req, res) => {
   res.status(401).json({ error: 'Incorrect admin password.' });
 });
 
+// A student ID belongs to exactly one student. A new ID registers a new student; an existing ID
+// only works with the name it was registered with, and is never overwritten by someone else.
+async function registerOrVerifyStudent(exec, studentID, name) {
+  const wanted = name.trim();
+  await exec.run(`INSERT INTO students(studentID, name, lastLogin) VALUES (?, ?, ?)
+                  ON CONFLICT(studentID) DO NOTHING`, [studentID, wanted, Date.now()]);
+  const row = await exec.get('SELECT studentID, name FROM students WHERE studentID=?', [studentID]);
+  if (row.name.trim().toLowerCase() !== wanted.toLowerCase()) {
+    throw new HttpError(409, 'This Student ID already exists. Please use a different ID.');
+  }
+  return row.name; // canonical stored name
+}
+
 app.post('/api/login/student', wrap(async (req, res) => {
   const { studentID, name } = req.body || {};
-  if (!studentID || studentID <= 0 || !name || !name.trim())
+  const id = Number(studentID);
+  if (!Number.isInteger(id) || id <= 0 || !name || !name.trim())
     return res.status(400).json({ error: 'Invalid student information.' });
 
-  await db.run(`INSERT INTO students(studentID, name, lastLogin) VALUES (?, ?, ?)
-                ON CONFLICT(studentID) DO UPDATE SET name=excluded.name, lastLogin=excluded.lastLogin`,
-    [studentID, name.trim(), Date.now()]);
+  const storedName = await registerOrVerifyStudent(db, id, name);
+  await db.run('UPDATE students SET lastLogin=? WHERE studentID=?', [Date.now(), id]);
 
   req.session.role = 'student';
-  req.session.studentID = studentID;
-  req.session.studentName = name.trim();
-  res.json({ success: true, studentID, name: name.trim() });
+  req.session.studentID = id;
+  req.session.studentName = storedName;
+  res.json({ success: true, studentID: id, name: storedName });
 }));
 
 app.post('/api/logout', (req, res) => {
@@ -170,6 +183,8 @@ async function issueBook({ studentID, studentName, bookID, limitMessage, upsertS
   const now = Date.now();
   const due = now + LOAN_DAYS * DAY_MS;
   await db.tx(async t => {
+    // Admin issuing to an ID that already belongs to someone else must not rename that student
+    if (upsertStudent) studentName = await registerOrVerifyStudent(t, studentID, studentName);
     if (await activeBooks(studentID, t) >= BORROW_LIMIT) throw new HttpError(400, limitMessage);
     const book = await t.get('SELECT * FROM books WHERE id=?', [bookID]);
     if (!book) throw new HttpError(404, 'Book not found.');
@@ -178,10 +193,6 @@ async function issueBook({ studentID, studentName, bookID, limitMessage, upsertS
     await t.run(`INSERT INTO transactions(studentID,studentName,bookID,issueDate,dueDate,returnDate,returned)
                  VALUES (?,?,?,?,?,0,0)`, [studentID, studentName, bookID, now, due]);
     await t.run('UPDATE books SET availableQuantity=availableQuantity-1, borrowCount=borrowCount+1 WHERE id=?', [bookID]);
-    if (upsertStudent) {
-      await t.run(`INSERT INTO students(studentID,name,lastLogin) VALUES(?,?,?)
-                   ON CONFLICT(studentID) DO UPDATE SET name=excluded.name`, [studentID, studentName, Date.now()]);
-    }
   });
   return { success: true, issueDate: now, dueDate: due };
 }
